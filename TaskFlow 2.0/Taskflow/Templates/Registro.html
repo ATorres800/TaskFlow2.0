@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Configuracion del documento, Bootstrap 5 e iconos -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear cuenta - TaskFlow</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+</head>
+<body style="background-color: #f8f9fa;">
+    <!-- Contenedor centrado para el formulario de registro de usuario -->
+    <div class="container-fluid d-flex justify-content-center align-items-center vh-100">
+        <div class="col-md-4">
+
+            <!-- Mensajes flash de confirmacion o error al registrar -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show shadow-sm mb-3" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <!-- Tarjeta principal de creacion de cuenta -->
+            <div class="card shadow-sm p-4 border-0" style="border-top: 5px solid #0d6efd !important;">
+                <div class="text-center mb-4">
+                    <h2 class="fw-bold text-dark">Crear Cuenta</h2>
+                    <p class="text-muted small">Unete a TaskFlow para organizar tus tareas</p>
+                </div>
+
+                <!-- Formulario que envia usuario, contrasena y rol por POST a registro -->
+                <form action="{{ url_for('registro') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Usuario</label>
+                        <input type="text" name="usuario" class="form-control form-control-lg fs-6" placeholder="Nombre de usuario" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Contrasena</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="inputPassword" class="form-control" placeholder="Tu contrasena" required>
+                            <button class="btn btn-outline-secondary" type="button" id="btnTogglePassword">
+                                Ver
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Rol</label>
+                        <select name="rol" class="form-select">
+                            <option value="Estudiante" selected>Estudiante</option>
+                            <option value="Profesor">Profesor</option>
+                            <option value="Administrador">Administrador</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 btn-lg fs-6 fw-bold rounded-pill shadow-sm mt-3">
+                        Registrarse
+                    </button>
+                </form>
+
+                <!-- Enlace para regresar a la pantalla de inicio de sesion -->
+                <div class="text-center mt-4">
+                    <p class="text-dark small">
+                        <b> ¿Ya tienes cuenta? <a href="{{ url_for('login') }}" class="text-decoration-none fw-bold">Inicia sesion</a> </b>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alterna entre mostrar y ocultar la contrasena en el campo de entrada -->
+    <script>
+        const btnTogglePassword = document.querySelector('#btnTogglePassword');
+        const inputPassword = document.querySelector('#inputPassword');
+
+        btnTogglePassword.addEventListener('click', function () {
+            const isPassword = inputPassword.getAttribute('type') === 'password';
+            const newType = isPassword ? 'text' : 'password';
+            inputPassword.setAttribute('type', newType);
+            this.textContent = isPassword ? 'Ocultar' : 'Ver';
+        });
+    </script>
+    <!-- Script de Bootstrap para alertas y componentes -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

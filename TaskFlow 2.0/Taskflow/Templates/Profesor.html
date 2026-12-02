@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Configuracion del documento y estilos de Bootstrap 5 -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profesor - TaskFlow</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <!-- Barra de navegacion superior con datos de sesion y cierre de sesion -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom mb-4 shadow-sm">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1 text-primary">TaskFlow</span>
+
+            <div class="ms-auto d-flex align-items-center">
+                <span class="me-3 text-dark">
+                    Bienvenido, <strong>{{ session.get('Nombre') or session.get('usuario') or 'Profesor' }}</strong>
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-sm py-1">
+                    Cerrar Sesión
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Mensajes flash de exito, error o aviso -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- SELECTOR DE CURSO ASIGNADO -->
+        <!-- Permite cambiar el curso activo enviando id_curso por GET -->
+        <div class="card card-body mb-4 shadow-sm">
+            <form method="GET" action="{{ url_for('panel_profesor') }}" class="row g-3 align-items-end">
+                <div class="col-12">
+                    <label class="form-label small fw-bold">Curso asignado</label>
+                    <select name="id_curso" class="form-select" onchange="this.form.submit()">
+                        {% if cursos %}
+                        {% for c in cursos %}
+                        <option value="{{ c['IdCurso'] }}"
+                                {% if curso_seleccionado and c['IdCurso']==curso_seleccionado['IdCurso'] %}selected{% endif %}>
+                            {{ c['CodigoMateria'] }} - {{ c['NombreMateria'] }} (Seccion {{ c['Seccion'] }})
+                        </option>
+                        {% endfor %}
+                        {% else %}
+                        <option value="">No tienes cursos asignados</option>
+                        {% endif %}
+                    </select>
+                </div>
+            </form>
+        </div>
+
+        {% if curso_seleccionado %}
+        <div class="row g-4">
+            <!-- CREAR ACTIVIDAD ACADÉMICA -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Nueva actividad académica</h5>
+                        <!-- Formulario para publicar una actividad en el curso seleccionado -->
+                        <form action="{{ url_for('crear_actividad_profesor') }}" method="POST">
+                            <input type="hidden" name="id_curso" value="{{ curso_seleccionado['IdCurso'] }}">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Título</label>
+                                <input type="text" name="titulo" class="form-control" placeholder="Ej: Examen Parcial 1" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Descripción</label>
+                                <textarea name="descripcion" class="form-control" rows="2" placeholder="Instrucciones o detalles"></textarea>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Fecha de entrega</label>
+                                    <input type="date" name="fecha_entrega" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Valor (puntos)</label>
+                                    <input type="number" step="0.01" name="valor_actividad" class="form-control" value="100" required>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Publicar actividad</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- REGISTRAR CALIFICACIÓN -->
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Registrar evaluación</h5>
+                        <!-- Formulario para asignar o actualizar puntuacion y comentarios de un estudiante -->
+                        <form action="{{ url_for('guardar_calificacion_profesor') }}" method="POST">
+                            <input type="hidden" name="id_curso" value="{{ curso_seleccionado['IdCurso'] }}">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Actividad</label>
+                                <select name="id_actividad" class="form-select" required>
+                                    {% for act in actividades %}
+                                    <option value="{{ act['IdActividad'] }}">
+                                        {{ act['Titulo'] }} (Valor: {{ act['ValorActividad'] }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Estudiante matriculado</label>
+                                <select name="id_matricula" class="form-select" required>
+                                    {% for est in estudiantes %}
+                                    <option value="{{ est['IdMatricula'] }}">
+                                        {{ est['Nombre'] }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Puntuación obtenida</label>
+                                <input type="number" step="0.01" name="puntuacion_obtenida" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Comentarios</label>
+                                <input type="text" name="comentarios" class="form-control" placeholder="Retroalimentación (opcional)">
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Guardar calificación</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ACTIVIDADES DEL CURSO Y ESTUDIANTES MATRICULADOS -->
+            <div class="col-lg-7">
+                <!-- Tabla de actividades registradas en el curso activo -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Actividades del curso</h5>
+                        {% if actividades %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Título</th>
+                                        <th>Entrega</th>
+                                        <th>Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for act in actividades %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ act['Titulo'] }}</strong>
+                                            {% if act['Descripcion'] %}
+                                            <div class="text-muted small">{{ act['Descripcion'] }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% set f_ent = act['FechaEntrega'] %}
+                                            {% if f_ent is string %}{{ f_ent or 'Sin fecha' }}{% else %}{{ f_ent.strftime('%d/%m/%Y') if f_ent else 'Sin fecha' }}{% endif %}
+                                        </td>
+                                        <td><span class="badge bg-primary">{{ act['ValorActividad'] }} pts</span></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">Aún no hay actividades creadas en este curso.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Tabla de estudiantes matriculados en el curso activo -->
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Estudiantes matriculados ({{ estudiantes|length }})</h5>
+                        {% if estudiantes %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Matrícula</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for est in estudiantes %}
+                                    <tr>
+                                        <td>{{ est['Nombre'] }}</td>
+                                        <td>#{{ est['IdMatricula'] }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">No hay estudiantes matriculados en este curso.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Script de Bootstrap para alertas y componentes -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

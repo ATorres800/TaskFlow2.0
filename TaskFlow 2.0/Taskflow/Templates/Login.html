@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Configuracion del documento y estilos de Bootstrap 5 -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesion - TaskFlow</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <!-- Contenedor centrado vertical y horizontalmente para el formulario de acceso -->
+    <div class="container d-flex justify-content-center align-items-center vh-100">
+        <div class="col-md-4">
+
+            <!-- Mensajes flash de estado o confirmacion -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ 'success' if category == 'success' else 'info' }} alert-dismissible fade show shadow-sm mb-3" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <!-- Tarjeta principal de inicio de sesion -->
+            <div class="card shadow-sm p-4">
+                <h2 class="text-center mb-4 text-primary">TaskFlow</h2>
+
+                <!-- Formulario que envia credenciales por POST a la ruta login -->
+                <form action="{{ url_for('login') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Usuario</label>
+                        <input type="text" name="usuario" class="form-control" placeholder="Ingresa tu usuario" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Contrasena</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="inputPassword" class="form-control" placeholder="Tu contrasena" required>
+                            <button class="btn btn-outline-secondary" type="button" id="btnTogglePassword">
+                                Ver
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Entrar</button>
+                </form>
+
+                <!-- Enlace hacia la pantalla de registro de nuevas cuentas -->
+                <p class="text-center mt-3 small">
+                    <b>
+                        ¿No tienes cuenta? <a href="{{ url_for('registro') }}" class="text-decoration-none">Registrate aqui</a>
+                    </b>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alterna la visibilidad de la contrasena entre texto plano y oculto -->
+    <script>
+        const btnTogglePassword = document.querySelector('#btnTogglePassword');
+        const inputPassword = document.querySelector('#inputPassword');
+
+        btnTogglePassword.addEventListener('click', function () {
+            const typeMode = inputPassword.getAttribute('type') === 'password' ? 'text' : 'password';
+            inputPassword.setAttribute('type', typeMode);
+            this.textContent = typeMode === 'text' ? 'Ocultar' : 'Ver';
+        });
+    </script>
+    <!-- Script de Bootstrap para alertas y componentes interactivos -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Configuracion del documento y estilos de Bootstrap 5 -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estudiante - TaskFlow</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <!-- Barra superior con nombre del estudiante y enlace para cerrar sesion -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom mb-4 shadow-sm">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1 text-primary">TaskFlow</span>
+
+            <div class="ms-auto d-flex align-items-center">
+                <span class="me-3 text-dark">
+                    Bienvenido, <strong>{{ session.get('Nombre') or session.get('usuario') or 'Estudiante' }}</strong>
+                </span>
+
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-sm me-2 py-1">
+                    Cerrar Sesion
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Mensajes flash de retroalimentacion para el usuario -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- PESTANAS DEL PANEL DEL ESTUDIANTE -->
+        <!-- Navegacion por pestanas entre tareas personales, cursos y calificaciones -->
+        <ul class="nav nav-tabs mb-4" id="tabsEstudiante" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-personales-btn" data-bs-toggle="tab"
+                        data-bs-target="#tab-personales" type="button" role="tab">
+                    Mis Tareas Personales ({{ lista_tareas|length }})
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-cursos-btn" data-bs-toggle="tab"
+                        data-bs-target="#tab-cursos" type="button" role="tab">
+                    Cursos Matriculados ({{ cursos_matriculados|length }})
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-actividades-btn" data-bs-toggle="tab"
+                        data-bs-target="#tab-actividades" type="button" role="tab">
+                    Actividades y Calificaciones ({{ actividades_academicas|length }})
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="tabsEstudianteContent">
+            <!-- TAB 1: TAREAS PERSONALES -->
+            <div class="tab-pane fade show active" id="tab-personales" role="tabpanel">
+                <!-- FORMULARIO DE CREACION -->
+                <!-- Permite agregar una nueva tarea personal con prioridad y fecha opcional -->
+                <div class="card card-body mb-4 shadow-sm">
+                    <form action="{{ url_for('crear_tarea_estudiante') }}" method="POST">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <input type="text" name="titulo" class="form-control" placeholder="Titulo de tarea" required>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="descripcion" class="form-control" placeholder="Descripcion (opcional)">
+                            </div>
+                            <div class="col-md-2">
+                                <select name="prioridad" class="form-select">
+                                    <option value="Baja">Baja</option>
+                                    <option value="Media" selected>Media</option>
+                                    <option value="Alta">Alta</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="date" name="fecha" class="form-control">
+                            </div>
+                            <div class="col-12 mt-2">
+                                <button type="submit" class="btn btn-primary">Agregar</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- SISTEMA DE FILTROS -->
+                <!-- Filtra las tareas personales por estado y prioridad via GET -->
+                <div class="card card-body mb-3 shadow-sm bg-light border-0">
+                    <form action="{{ url_for('panel_estudiante') }}" method="GET" class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Estado</label>
+                            <select name="filtro_estado" class="form-select form-select-sm">
+                                <option value="">Todos los estados</option>
+                                <option value="Pendiente" {% if filtro_estado=='Pendiente' %}selected{% endif %}>Pendiente</option>
+                                <option value="En progreso" {% if filtro_estado=='En progreso' %}selected{% endif %}>En progreso</option>
+                                <option value="Completada" {% if filtro_estado=='Completada' %}selected{% endif %}>Completada</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Prioridad</label>
+                            <select name="filtro_prioridad" class="form-select form-select-sm">
+                                <option value="">Todas las prioridades</option>
+                                <option value="Baja" {% if filtro_prioridad=='Baja' %}selected{% endif %}>Baja</option>
+                                <option value="Media" {% if filtro_prioridad=='Media' %}selected{% endif %}>Media</option>
+                                <option value="Alta" {% if filtro_prioridad=='Alta' %}selected{% endif %}>Alta</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex gap-2">
+                            <button type="submit" class="btn btn-sm btn-dark w-100">Filtrar</button>
+                            <a href="{{ url_for('panel_estudiante') }}" class="btn btn-sm btn-outline-secondary w-100">Limpiar</a>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- TABLA DE TAREAS -->
+                <!-- Lista tareas con modo lectura y modo edicion en linea por fila -->
+                <table class="table table-hover align-middle shadow-sm bg-white rounded">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Titulo</th>
+                            <th>Descripcion</th>
+                            <th>Prioridad</th>
+                            <th>Estado</th>
+                            <th>Entrega</th>
+                            <th style="width: 160px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tarea in lista_tareas %}
+                        {% set id_t = tarea['IdTareaPersonal'] %}
+                        <tr id="fila-{{ id_t }}">
+                            <!-- Formulario externo asociado a los campos editables de esta fila -->
+                            <form id="formEdit-{{ id_t }}" action="{{ url_for('editar_tarea_estudiante', id_tarea=id_t) }}" method="POST"></form>
+
+                            <td>
+                                <span class="viewMode-{{ id_t }}">{{ tarea['Titulo'] }}</span>
+                                <input type="text" name="titulo" form="formEdit-{{ id_t }}"
+                                       class="form-control form-control-sm editMode-{{ id_t }}"
+                                       value="{{ tarea['Titulo'] }}" style="display: none;">
+                            </td>
+                            <td>
+                                <span class="viewMode-{{ id_t }}">{{ tarea['Descripcion'] or '-' }}</span>
+                                <input type="text" name="descripcion" form="formEdit-{{ id_t }}"
+                                       class="form-control form-control-sm editMode-{{ id_t }}"
+                                       value="{{ tarea['Descripcion'] or '' }}" style="display: none;">
+                            </td>
+                            <td>
+                                {% set prio = tarea['Prioridad'] %}
+                                <span class="badge {% if prio == 'Alta' %}bg-danger{% elif prio == 'Media' %}bg-warning text-dark{% else %}bg-secondary{% endif %} viewMode-{{ id_t }}">
+                                    {{ prio }}
+                                </span>
+                                <select name="prioridad" form="formEdit-{{ id_t }}"
+                                        class="form-select form-select-sm editMode-{{ id_t }}" style="display: none;">
+                                    <option value="Baja" {% if prio=='Baja' %}selected{% endif %}>Baja</option>
+                                    <option value="Media" {% if prio=='Media' %}selected{% endif %}>Media</option>
+                                    <option value="Alta" {% if prio=='Alta' %}selected{% endif %}>Alta</option>
+                                </select>
+                            </td>
+                            <td>
+                                {% set est = tarea['Estado'] %}
+                                <span class="badge {% if est == 'Completada' %}bg-success{% elif est == 'En progreso' %}bg-primary{% else %}bg-info text-dark{% endif %} viewMode-{{ id_t }}">
+                                    {{ est }}
+                                </span>
+                                <select name="estado" form="formEdit-{{ id_t }}"
+                                        class="form-select form-select-sm editMode-{{ id_t }}" style="display: none;">
+                                    <option value="Pendiente" {% if est=='Pendiente' %}selected{% endif %}>Pendiente</option>
+                                    <option value="En progreso" {% if est=='En progreso' %}selected{% endif %}>En progreso</option>
+                                    <option value="Completada" {% if est=='Completada' %}selected{% endif %}>Completada</option>
+                                </select>
+                            </td>
+                            <td>
+                                {% set fecha_val = tarea['FechaVencimiento'] %}
+                                <span class="viewMode-{{ id_t }}">
+                                    {% if fecha_val is string %}{{ fecha_val or 'Sin fecha' }}{% else %}{{ fecha_val.strftime('%d/%m/%Y') if fecha_val else 'Sin fecha' }}{% endif %}
+                                </span>
+                                <input type="date" name="fecha" form="formEdit-{{ id_t }}"
+                                       class="form-control form-control-sm editMode-{{ id_t }}"
+                                       value="{% if fecha_val is string %}{{ fecha_val }}{% else %}{{ fecha_val.strftime('%Y-%m-%d') if fecha_val else '' }}{% endif %}"
+                                       style="display: none;">
+                            </td>
+                            <td>
+                                <!-- Botones de lectura para activar edicion o borrar la tarea -->
+                                <div class="viewMode-{{ id_t }}">
+                                    <button type="button" class="btn btn-sm btn-outline-warning" onclick="toggleEdit('{{ id_t }}')">Editar</button>
+                                    <form action="{{ url_for('eliminar_tarea_estudiante', id_tarea=id_t) }}" method="POST" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                onclick="return confirm('Borrar esta tarea permanentemente?')">
+                                            Borrar
+                                        </button>
+                                    </form>
+                                </div>
+                                <!-- Botones de edicion para guardar cambios o cancelar -->
+                                <div class="editMode-{{ id_t }}" style="display: none;">
+                                    <button type="submit" form="formEdit-{{ id_t }}" class="btn btn-sm btn-success">Guardar</button>
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleEdit('{{ id_t }}')">Cancelar</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- TAB 2: CURSOS MATRICULADOS -->
+            <div class="tab-pane fade" id="tab-cursos" role="tabpanel">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Cursos matriculados</h5>
+                        {% if cursos_matriculados %}
+                        <!-- Tarjetas con codigo, nombre y seccion de cada curso matriculado -->
+                        <div class="row g-3">
+                            {% for curso in cursos_matriculados %}
+                            <div class="col-md-4">
+                                <div class="card h-100 border-primary">
+                                    <div class="card-body">
+                                        <span class="badge bg-primary mb-2">{{ curso['CodigoMateria'] }}</span>
+                                        <h6 class="card-title mb-1">{{ curso['NombreMateria'] }}</h6>
+                                        <p class="text-muted small mb-0">Seccion {{ curso['Seccion'] }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">Aun no estas matriculado en ningun curso.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: ACTIVIDADES Y CALIFICACIONES -->
+            <div class="tab-pane fade" id="tab-actividades" role="tabpanel">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Actividades academicas y calificaciones</h5>
+                        {% if actividades_academicas %}
+                        <div class="table-responsive">
+                            <!-- Tabla con actividades del curso, fechas, puntuacion y comentarios del profesor -->
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Curso</th>
+                                        <th>Actividad</th>
+                                        <th>Fecha de entrega</th>
+                                        <th>Calificacion</th>
+                                        <th>Comentarios</th>
+                                    </tr>
+                                </thead>
+                                {% for act in actividades_academicas %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ act['CodigoMateria'] }}</strong>
+                                        <div class="text-muted small">{{ act['NombreMateria'] }} ({{ act['Seccion'] }})</div>
+                                    </td>
+                                    <td>
+                                        <strong>{{ act['Titulo'] }}</strong>
+                                        {% if act['Descripcion'] %}
+                                        <div class="text-muted small">{{ act['Descripcion'] }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% set f_ent = act['FechaEntrega'] %}
+                                        {% if f_ent is string %}{{ f_ent or 'Sin fecha' }}{% else %}{{ f_ent.strftime('%d/%m/%Y') if f_ent else 'Sin fecha' }}{% endif %}
+                                    </td>
+
+                                    <!-- AQUI VA EL BLOQUE DE CALIFICACION CON COLORES -->
+                                    <!-- Calcula el porcentaje obtenido y asigna color segun el rango -->
+                                    <td>
+                                        {% if act['PuntuacionObtenida'] is not none %}
+                                        {% set nota = act['PuntuacionObtenida'] | float %}
+                                        {% set valor = act['ValorActividad'] | float %}
+                                        {% set pct = (nota / valor * 100) if valor > 0 else 0 %}
+
+                                        {% if pct <= 50 %}
+                                        {% set badge_style = 'background-color: #dc3545; color: #fff;' %}
+                                        {% elif pct <= 60 %}
+                                        {% set badge_style = 'background-color: #fd7e14; color: #fff;' %}
+                                        {% elif pct <= 70 %}
+                                        {% set badge_style = 'background-color: #ffc107; color: #000;' %}
+                                        {% elif pct >= 80 %}
+                                        {% set badge_style = 'background-color: #198754; color: #fff;' %}
+                                        {% else %}
+                                        {% set badge_style = 'background-color: #ffc107; color: #000;' %}
+                                        {% endif %}
+
+                                        <span class="badge" style="{{ badge_style }}">
+                                            {{ act['PuntuacionObtenida'] }} / {{ act['ValorActividad'] }} pts
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">
+                                            Pendiente ({{ act['ValorActividad'] }} pts)
+                                        </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>{{ act['Comentarios'] or '-' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">No hay actividades publicadas en tus cursos todavia.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alterna la visibilidad entre modo lectura y modo edicion de una fila de tarea -->
+    <script>
+        function toggleEdit(idTarea) {
+            const viewElements = document.querySelectorAll('.viewMode-' + idTarea);
+            const editElements = document.querySelectorAll('.editMode-' + idTarea);
+
+            viewElements.forEach(el => el.style.display = el.style.display === 'none' ? '' : 'none');
+            editElements.forEach(el => el.style.display = el.style.display === 'none' ? '' : 'none');
+        }
+    </script>
+    <!-- Script de Bootstrap para pestanas y alertas -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

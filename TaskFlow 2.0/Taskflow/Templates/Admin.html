@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Configuracion principal del documento y carga de Bootstrap 5 -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrador - TaskFlow</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <!-- Barra de navegacion superior con saludo de sesion y cierre de sesion -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom mb-4 shadow-sm">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1 text-primary">TaskFlow</span>
+
+            <div class="ms-auto d-flex align-items-center">
+                <span class="me-3 text-dark">
+                    Bienvenido, <strong>{{ session.get('Nombre') or session.get('usuario') or 'Administrador' }}</strong>
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-sm py-1">
+                    Cerrar Sesion
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Mensajes flash de confirmacion, error o aviso -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- METRICAS DEL SISTEMA Y PROGRESO -->
+        <div class="row g-3 mb-4">
+            <!-- Tarjeta de usuarios activos y distribucion por rol -->
+            <div class="col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Usuarios activos</div>
+                        <h4 class="mb-1">{{ metricas['usuarios_activos'] }} / {{ metricas['total_usuarios'] }}</h4>
+                        <div class="small text-muted">
+                            Est: {{ metricas['total_estudiantes'] }} | Prof: {{ metricas['total_profesores'] }} | Admin: {{ metricas['total_admins'] }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Tarjeta de cobertura de profesores en cursos -->
+            <div class="col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Cursos con profesor</div>
+                        <h4 class="mb-1">{{ metricas['cursos_con_profesor'] }} / {{ metricas['total_cursos'] }}</h4>
+                        <div class="small text-muted">Cobertura: {{ metricas['pct_cursos_asignados'] }}%</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Tarjeta de total de matriculas activas -->
+            <div class="col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Matriculas activas</div>
+                        <h4 class="mb-1">{{ metricas['total_matriculas'] }}</h4>
+                        <div class="small text-muted">Asignaciones estudiante-curso</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Tarjeta de avance de calificaciones sobre actividades -->
+            <div class="col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Avance de calificaciones</div>
+                        <h4 class="mb-1">{{ metricas['pct_avance_evaluaciones'] }}%</h4>
+                        <div class="small text-muted">
+                            {{ metricas['total_calificaciones'] }} calificaciones en {{ metricas['total_actividades'] }} actividades
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GESTION DE CURSOS Y MATRICULAS -->
+        <div class="row g-4 mb-4">
+            <!-- CREAR CURSO -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Crear curso</h5>
+                        <!-- Formulario para registrar un curso nuevo -->
+                        <form action="{{ url_for('crear_curso_admin') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Codigo de materia</label>
+                                <input type="text" name="codigo_materia" class="form-control" placeholder="Ej: COMP3400" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Nombre de materia</label>
+                                <input type="text" name="nombre_materia" class="form-control" placeholder="Ej: Ingenieria de Software" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Seccion</label>
+                                <input type="text" name="seccion" class="form-control" placeholder="Ej: 01" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Profesor asignado (opcional)</label>
+                                <select name="id_profesor" class="form-select">
+                                    <option value="">Sin asignar</option>
+                                    {% for prof in profesores %}
+                                    <option value="{{ prof['IdUsuario'] }}">{{ prof['Nombre'] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Guardar curso</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ASIGNAR PROFESOR A CURSO -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Asignar profesor a curso</h5>
+                        <!-- Formulario para asignar o cambiar el profesor de un curso -->
+                        <form action="{{ url_for('asignar_profesor_admin') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Curso</label>
+                                <select name="id_curso" class="form-select" required>
+                                    {% for c in cursos %}
+                                    <option value="{{ c['IdCurso'] }}">
+                                        {{ c['CodigoMateria'] }} - {{ c['NombreMateria'] }} ({{ c['Seccion'] }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Profesor</label>
+                                <select name="id_profesor" class="form-select">
+                                    <option value="">Sin asignar</option>
+                                    {% for prof in profesores %}
+                                    <option value="{{ prof['IdUsuario'] }}">{{ prof['Nombre'] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-dark w-100">Actualizar asignacion</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MATRICULAR ESTUDIANTE -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Matricular estudiante</h5>
+                        <!-- Formulario para matricular un estudiante en un curso -->
+                        <form action="{{ url_for('matricular_estudiante_admin') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Estudiante</label>
+                                <select name="id_estudiante" class="form-select" required>
+                                    {% for est in estudiantes %}
+                                    <option value="{{ est['IdUsuario'] }}">{{ est['Nombre'] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Curso</label>
+                                <select name="id_curso" class="form-select" required>
+                                    {% for c in cursos %}
+                                    <option value="{{ c['IdCurso'] }}">
+                                        {{ c['CodigoMateria'] }} - {{ c['NombreMateria'] }} ({{ c['Seccion'] }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Matricular</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABLA DE CURSOS -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Cursos registrados ({{ cursos|length }})</h5>
+                <div class="table-responsive">
+                    <!-- Listado de cursos con su profesor asignado -->
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Codigo</th>
+                                <th>Materia</th>
+                                <th>Seccion</th>
+                                <th>Profesor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in cursos %}
+                            <tr>
+                                <td><strong>{{ c['CodigoMateria'] }}</strong></td>
+                                <td>{{ c['NombreMateria'] }}</td>
+                                <td>{{ c['Seccion'] }}</td>
+                                <td>{{ c['NombreProfesor'] or 'Sin asignar' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- CREAR USUARIO -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Crear usuario</h5>
+                <!-- Formulario para crear una nueva cuenta con rol -->
+                <form action="{{ url_for('crear_usuario_admin_route') }}" method="POST" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Nombre de usuario</label>
+                        <input type="text" name="nombre" class="form-control" placeholder="Ej: nuevo_usuario" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Contrasena</label>
+                        <input type="password" name="contrasena" class="form-control" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Rol</label>
+                        <select name="rol" class="form-select" required>
+                            <option value="Estudiante">Estudiante</option>
+                            <option value="Profesor">Profesor</option>
+                            <option value="Administrador">Administrador</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Crear usuario</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- TABLA DE MATRICULAS Y USUARIOS -->
+        <div class="row g-4">
+            <!-- Listado de matriculas activas -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Matriculas activas ({{ matriculas|length }})</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Estudiante</th>
+                                        <th>Curso</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for m in matriculas %}
+                                    <tr>
+                                        <td>{{ m['NombreEstudiante'] }}</td>
+                                        <td>{{ m['CodigoMateria'] }} ({{ m['Seccion'] }})</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Listado de usuarios con acciones para editar y cambiar estado -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Usuarios del sistema ({{ usuarios|length }})</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Rol</th>
+                                        <th>Estado</th>
+                                        <th>Accion</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for u in usuarios %}
+                                    <tr>
+                                        <td>{{ u['Nombre'] }}</td>
+                                        <td>{{ u['Rol'] }}</td>
+                                        <td>
+                                            {% if u['Activo'] %}
+                                            <span class="badge bg-success">Activo</span>
+                                            {% else %}
+                                            <span class="badge bg-secondary">Inactivo</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <!-- Botones para abrir modal de edicion y alternar estado -->
+                                            <div class="d-flex gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalEditarUsuario{{ u['IdUsuario'] }}">
+                                                    Editar
+                                                </button>
+                                                <form action="{{ url_for('cambiar_estado_usuario_admin', id_usuario=u['IdUsuario']) }}" method="POST" class="d-inline">
+                                                    <button type="submit" class="btn btn-sm btn-outline-dark">
+                                                        {{ 'Desactivar' if u['Activo'] else 'Activar' }}
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+
+                                    <!-- Modal para editar nombre, rol, estado o contrasena del usuario -->
+                                    <div class="modal fade" id="modalEditarUsuario{{ u['IdUsuario'] }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <form action="{{ url_for('editar_usuario_admin_route', id_usuario=u['IdUsuario']) }}" method="POST">
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title">Editar usuario: {{ u['Nombre'] }}</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                                    </div>
+                                                    <div class="modal-body text-start">
+                                                        <div class="mb-3">
+                                                            <label class="form-label small fw-bold">Nombre de usuario</label>
+                                                            <input type="text" name="nombre" class="form-control" value="{{ u['Nombre'] }}" required>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label small fw-bold">Rol</label>
+                                                            {% set rol_actual = (u['Rol'] or '')|capitalize %}
+                                                            <select name="rol" class="form-select" required>
+                                                                <option value="Estudiante" {% if rol_actual=='Estudiante' %}selected{% endif %}>Estudiante</option>
+                                                                <option value="Profesor" {% if rol_actual=='Profesor' %}selected{% endif %}>Profesor</option>
+                                                                <option value="Administrador" {% if rol_actual=='Administrador' %}selected{% endif %}>Administrador</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label small fw-bold">Estado</label>
+                                                            <select name="activo" class="form-select">
+                                                                <option value="1" {% if u['Activo'] %}selected{% endif %}>Activo</option>
+                                                                <option value="0" {% if not u['Activo'] %}selected{% endif %}>Inactivo</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-0">
+                                                            <label class="form-label small fw-bold">Nueva contrasena (opcional)</label>
+                                                            <input type="password" name="contrasena" class="form-control" placeholder="Dejar en blanco para mantener la actual">
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Bootstrap para modales y alertas -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
