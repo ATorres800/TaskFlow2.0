@@ -1,0 +1,30 @@
+Requisitos del Sistema y Entorno
+Lenguaje y framework: Python 3.x y Flask.
+
+Dependencias de phython F
+lask
+pyodbc
+python-dotenv
+Werkzeug
+gunicorn
+
+Frontend: HTML5, CSS3, Bootstrap y JavaScript.
+
+Base de datos relacional: Microsoft SQL Server (TaskFlow2) o controlador compatible según la configuración del entorno.
+
+Control de versiones: Git y GitHub.
+
+Variables de entorno: Configuración para conexión a base de datos, clave secreta de sesión (SECRET_KEY) y parámetros del entorno.
+
+Requerimientos Funcionales de TaskFlow 2.0
+Autenticación y roles: Registro, inicio y cierre de sesión con control de acceso para los roles estudiante, profesor y administrador, verificando estado activo y permisos por ruta.
+
+Gestión de tareas personales (Estudiante): Crear tareas con título obligatorio, descripción opcional, prioridad (Baja, Media, Alta) y fecha de entrega; listar, filtrar por estado o prioridad, limpiar filtros, editar datos/estado y borrar tareas.
+
+Consulta académica (Estudiante): Visualizar cursos matriculados, actividades académicas y calificaciones asociadas.
+
+Gestión académica (Profesor): Administrar cursos asignados, crear o gestionar actividades académicas y consultar o registrar el seguimiento y calificaciones de los estudiantes.
+
+Administración general (Administrador): Gestionar usuarios, roles, estados de cuentas y estructura general del sistema.
+
+Validación y persistencia: Validar entradas de formularios y estados permitidos, mostrar mensajes de confirmación o error claros y mantener la integridad de los datos en la base de datos.
